@@ -1,52 +1,44 @@
-# Mapa de módulos: pólizas demo
+# Mapa de módulos: Matrícula Demo
 
-Versión del fixture: **1.1.0**.
+Sistema ficticio de matrícula (estudiantes, materias, cursos, profesores, matrícula y notas). Todos los datos son inventados y viven en memoria; no hay base de datos ni integraciones.
 
-Este repositorio es completamente ficticio. Usa claves `DEMO-`, montos didácticos y
-operaciones en memoria. No contiene datos personales ni integra aseguradoras,
-bancos, servicios externos, bases de datos o sistemas reales. La fórmula de prima
-es ilustrativa y no es asesoría ni tarifa actuarial.
+Es el punto de partida para saber qué partes del sistema afecta un cambio. El mapa describe módulos, no campos: para saber dónde se usa un campo hay que buscarlo en el código.
 
-## Módulos
+## Módulos del frontend (`web/src`)
 
-| Módulo | Responsabilidad | Dependencias directas |
+| Módulo | Responsabilidad | Usa |
 |---|---|---|
-| `modelos.py` | Tipos de póliza, cobertura, pago y propuesta de renovación | Biblioteca estándar |
-| `servicios/validaciones.py` | Prefijo demo, producto, fechas y prima no negativa | `modelos.py` |
-| `servicios/polizas.py` | Crear y activar una póliza en memoria | `modelos.py`, `validaciones.py` |
-| `servicios/coberturas.py` | Catálogo demo y asociación de coberturas | `modelos.py` |
-| `servicios/primas.py` | Cálculo ilustrativo y redondeo de prima | `modelos.py` |
-| `servicios/renovaciones.py` | Propuesta de nueva fecha e importe, sin mutar la póliza | `modelos.py`, `validaciones.py`, `primas.py` |
-| `servicios/pagos.py` | Recibo de pago simulado, sin mover fondos | `modelos.py` |
-| `clientes/modelo_cliente.py` | Datos del cliente y formato de fecha | Biblioteca estándar |
-| `clientes/pantalla_cliente.py` | Pantalla «Datos del cliente» y sus validaciones | `modelo_cliente.py` |
-| `notificaciones/aviso_cliente.py` | Avisos de bienvenida por correo y mensaje de texto | `modelo_cliente.py` |
-| `reportes/exportacion_cliente.py` | Exportación «Clientes activos» | `modelo_cliente.py` |
-| `cargas/carga_cliente.py` | Carga masiva de clientes por archivo | `modelo_cliente.py` |
+| `models/modelo.ts` | Tipos: Estudiante, Profesor, Materia, Curso, Nota, RegistroHistorial | — |
+| `models/regla.ts` | Reglas de negocio con su valor: período, máximo de créditos, edad mínima, dígitos del teléfono, pesos de la nota, notas de aprobación y ampliación, créditos del plan | — |
+| `data/dato.ts` | Datos de ejemplo en memoria (se reemplazan por la API) | `modelo.ts` |
+| `services/catalogoService.ts` | Búsquedas de materia, profesor y curso; créditos de un curso; cupo | `dato.ts` |
+| `services/estudianteService.ts` | Validación del formulario de estudiante (nombre, correo, teléfono, fecha y edad mínima); formato del teléfono | `regla.ts` |
+| `services/notaService.ts` | Cálculo de la nota final y su estado (Aprobado, Ampliación, Reprobado, Pendiente) | `regla.ts` |
+| `services/matriculaService.ts` | Materias aprobadas; motivo de bloqueo de un curso (ya aprobada, requisito, cupo); validaciones de la matrícula (estado, créditos, choque de horario, un grupo por materia) | `catalogoService`, `notaService`, `regla.ts` |
+| `services/expedienteService.ts` | Promedio ponderado, créditos aprobados y matriculados, avance, historial y próximas materias | `catalogoService`, `matriculaService`, `notaService` |
+| `pages/InicioPage.tsx` | Indicadores del período, cursos con más demanda, pendientes | `catalogoService`, `notaService` |
+| `pages/EstudiantePage.tsx` | Lista con búsqueda y formulario «Nuevo estudiante» | `estudianteService`, `expedienteService` |
+| `pages/CursoPage.tsx` | Cursos del período, materias y profesores | `catalogoService` |
+| `pages/MatriculaPage.tsx` | Selección de cursos con validaciones en vivo | `matriculaService`, `catalogoService` |
+| `pages/NotaPage.tsx` | Registro de parciales y proyecto; nota final y estado | `notaService`, `catalogoService` |
+| `pages/ExpedientePage.tsx` | Historial, promedio, avance y próximas materias | `expedienteService`, `catalogoService` |
 
-## Dependencias y procesos críticos
+## Dependencias
 
 ```text
-modelos
-  ├── validaciones ── polizas
-  ├── coberturas
-  ├── primas
-  ├── validaciones ── renovaciones
-  └── pagos
-
-clientes.modelo_cliente
-  ├── pantalla_cliente
-  ├── aviso_cliente
-  ├── exportacion_cliente
-  └── carga_cliente
-
-Alta: validar datos → crear borrador → asociar coberturas → calcular prima → activar.
-Renovación: validar vigencia → proponer fecha e importe → decisión externa fuera de este demo.
-Pago: validar importe → emitir recibo simulado; no existe liquidación ni reembolso.
+models/regla ──┬── estudianteService ── EstudiantePage
+               ├── notaService ──┬── NotaPage
+               │                 ├── InicioPage
+               │                 └── matriculaService ──┬── MatriculaPage
+               │                                        └── expedienteService ── ExpedientePage, EstudiantePage
+data/dato ── catalogoService ── (todas las pantallas)
 ```
 
-Este mapa describe módulos, no campos: para saber dónde se usa un campo hay que buscarlo
-en el código. Los cambios de reglas de validación afectan alta y renovación. Los cambios al modelo
-`Poliza` pueden afectar cobertura, prima, pago y renovación. Un cambio al cálculo de
-prima puede afectar alta y propuesta de renovación. No hay evidencia aquí sobre
-arquitectura, integración, almacenamiento o procesos de ninguna aplicación real.
+## Procesos
+
+- **Registro de estudiante:** validar nombre, correo, teléfono (8 dígitos), fecha dd/mm/aaaa y edad mínima (16) → crear con estado Activo.
+- **Matrícula:** estudiante activo → elegir cursos → bloquear los ya aprobados, sin requisito o sin cupo → validar créditos (máximo 18), choque de horario y un grupo por materia → confirmar.
+- **Notas:** registrar parcial 1, parcial 2 y proyecto (0 a 100) → nota final ponderada (30 %, 30 %, 40 %) redondeada → estado (70 aprueba, 60 a 69 ampliación) → publicar cuando todas estén completas.
+- **Expediente:** el estado de la nota define las materias aprobadas, que a su vez habilitan los requisitos de la matrícula y el avance de la carrera.
+
+Un cambio en la regla de la nota (pesos o notas mínimas) afecta notas, matrícula (requisitos aprobados), expediente (promedio y avance) e inicio.

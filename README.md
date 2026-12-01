@@ -1,48 +1,59 @@
-# Código de ejemplo de pólizas
+# Matrícula Demo
 
-Repositorio de código Python, con datos completamente ficticios, que representa un sistema de pólizas de seguros. Es el código que revisa el **Asesor Técnico** del proyecto [asistente-multiagente-historias-usuario](https://github.com/Yuvania/asistente-multiagente-historias-usuario) para determinar qué otras partes del sistema afecta un cambio descrito en una historia de usuario.
+Sistema ficticio de matrícula: estudiantes, materias, cursos, profesores, matrícula y notas. Es el código que revisa el **Asesor Técnico** del proyecto [asistente-multiagente-historias-usuario](https://github.com/Yuvania/asistente-multiagente-historias-usuario) para determinar qué partes del sistema afecta el cambio que pide una historia de usuario.
 
-## Propósito
-
-Cuando una historia de usuario modifica un dato (por ejemplo, que el teléfono del cliente deje de ser obligatorio), el cambio rara vez se limita a la pantalla donde se pidió. Este repositorio reproduce esa situación: varios módulos reutilizan los mismos datos del cliente, de modo que un cambio en uno afecta a la pantalla, los avisos, los reportes y las cargas masivas. Sirve para evaluar si el Asesor Técnico encuentra todos los lugares afectados, incluidos los que la historia no menciona.
-
-## Alcance y restricciones
-
-- **Datos ficticios:** claves con prefijo `DEMO-`, montos didácticos y operaciones en memoria. No contiene datos personales.
-- **Sin integraciones:** no se conecta con aseguradoras, bancos, bases de datos ni servicios externos. La fórmula de prima es ilustrativa y no constituye una tarifa actuarial.
-- **Solo lectura:** el Asesor Técnico descarga una copia superficial y lee únicamente los archivos `.py` y `.md` como texto; el código no se importa ni se ejecuta.
+Todos los datos son inventados y viven en memoria. No hay base de datos, integraciones ni datos personales reales.
 
 ## Estructura
 
-| Módulo | Responsabilidad |
+| Carpeta | Contenido |
 |---|---|
-| `modelos.py` | Tipos de póliza, cobertura, pago y propuesta de renovación |
-| `servicios/validaciones.py` | Validación del prefijo, el producto, las fechas y la prima |
-| `servicios/polizas.py` | Creación y activación de una póliza en memoria |
-| `servicios/coberturas.py` | Catálogo y asociación de coberturas |
-| `servicios/primas.py` | Cálculo ilustrativo y redondeo de la prima |
-| `servicios/renovaciones.py` | Propuesta de nueva fecha e importe de renovación |
-| `servicios/pagos.py` | Recibo de pago simulado |
-| `clientes/` | Modelo del cliente y pantalla «Datos del cliente» con sus validaciones |
-| `notificaciones/` | Avisos de bienvenida por correo electrónico y mensaje de texto |
-| `reportes/` | Exportación «Clientes activos» |
-| `cargas/` | Carga masiva de clientes por archivo |
+| `web/` | Frontend: React 19 + TypeScript + Vite + Tailwind CSS 4, con componentes al estilo shadcn/ui |
+| `api/` | (Próximamente) API en C# .NET con las mismas reglas |
+| `mapa_dependencias.md` | Módulos, dependencias y procesos: el punto de partida del Asesor Técnico |
 
-El archivo [`mapa_dependencias.md`](mapa_dependencias.md) resume los módulos, sus dependencias y los procesos críticos. Es el punto de partida del Asesor Técnico.
+## Levantarlo en local (Visual Studio Code)
 
-## Escenarios de evaluación
+Requisito: [Node.js](https://nodejs.org) 20.19 o superior.
 
-Los casos con los que se evalúa al Asesor Técnico (teléfono opcional, cambio de formato de fecha y correo secundario), con los módulos que debe encontrar en cada uno, están descritos en la [guía de evaluación del proyecto principal](https://github.com/Yuvania/asistente-multiagente-historias-usuario/blob/main/docs/evaluacion-asesor-tecnico.md).
+1. Clona el repositorio y ábrelo en VS Code (**Archivo › Abrir carpeta**).
+2. Abre una terminal (**Terminal › Nueva terminal**) y ejecuta:
 
-## Uso en el proyecto principal
+   ```bash
+   cd web
+   npm install
+   npm run dev
+   ```
 
-El proyecto principal descarga este repositorio al arrancar, según la variable de entorno:
+3. Abre la dirección que muestra la terminal (normalmente http://localhost:5173).
 
-```text
-ASESOR_REPOSITORIO_URL=https://github.com/Yuvania/codigo-ejemplo-polizas.git
-```
+También puedes usar **Terminal › Ejecutar tarea… › Instalar dependencias (web)** y luego **Levantar web (npm run dev)**.
 
-Las rutas de importación (`ejemplos.polizas_demo`) corresponden a la copia de respaldo incluida en el proyecto principal y se conservan para que ambas versiones coincidan.
+Otros comandos, dentro de `web/`:
+
+- `npm run build`: revisa los tipos y genera la versión de producción en `web/dist`.
+- `npm run preview`: sirve esa versión para probarla.
+
+## Pantallas
+
+| Ruta | Pantalla |
+|---|---|
+| `/` | Inicio: indicadores del período, cursos con más demanda y pendientes |
+| `/estudiantes` | Lista con búsqueda y formulario «Nuevo estudiante» con validaciones |
+| `/cursos` | Cursos del período, materias y profesores |
+| `/matricula` | Selección de cursos con validaciones en vivo |
+| `/notas` | Registro de notas; la nota final y el estado se calculan solos |
+| `/expediente` | Historial, promedio ponderado, avance y próximas materias |
+
+## Reglas de negocio
+
+Están en `web/src/models/regla.ts`:
+
+- Máximo **18 créditos** por período.
+- Edad mínima de **16 años**; teléfono de **8 dígitos**; fechas en formato **dd/mm/aaaa**.
+- Nota final = parcial 1 × 30 % + parcial 2 × 30 % + proyecto × 40 %, redondeada a entero.
+- **70** o más: Aprobado · de **60** a 69: Ampliación · menos de 60: Reprobado.
+- Para matricular un curso hay que tener aprobado su requisito, que haya cupo, que no choque de horario con otro curso elegido y elegir un solo grupo por materia.
 
 ## Autoría
 
